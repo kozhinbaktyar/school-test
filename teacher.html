@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لاپەڕەی مامۆستا - غایباتی پۆل</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .box { max-width: 600px; margin: 20px auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h2, h3 { text-align: center; color: #2c3e50; }
+        select, button { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; font-family: inherit; }
+        button { background: #27ae60; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #219150; }
+        button:disabled { background: #a9b6c0; cursor: not-allowed; }
+        .student-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 15px; }
+        .student-card { background: #e8f8f5; border: 2px solid #2ecc71; padding: 15px; text-align: center; border-radius: 8px; cursor: pointer; user-select: none; transition: 0.2s; }
+        .student-card.absent { background: #fadbd8; border-color: #e74c3c; color: #78281f; font-weight: bold; }
+        .top-nav { display: flex; justify-content: space-between; align-items: center; background: #34495e; color: white; padding: 10px 20px; border-radius: 8px; margin-bottom: 20px; gap: 10px; }
+        .top-nav a { color: #8fc7e3; text-decoration: none; font-size: 13px; }
+        .btn-logout { background: #e74c3c; width: auto; padding: 6px 15px; margin: 0; }
+        .btn-logout:hover { background: #c0392b; }
+        #loading { text-align: center; color: #888; padding: 60px 0; }
+    </style>
+</head>
+<body>
+
+    <div id="loading">چاوەڕوانبە...</div>
+
+    <div id="dashboard-section" class="box" style="display:none;">
+        <div class="top-nav">
+            <span id="teacher-welcome">بەخێربێیت</span>
+            <a href="home.html">🏠 سەرەکی</a>
+            <button class="btn-logout" id="btn-logout">چوونەدەرەوە</button>
+        </div>
+
+        <h3>تۆمارکردنی غایباتی ناوپۆل</h3>
+        <label>پۆل هەڵبژێرە:</label>
+        <select id="class-select">
+            <option value="">-- دیاریکردنی پۆل --</option>
+        </select>
+
+        <div id="students-container" style="display:none;">
+            <p style="font-size: 13px; color: #666;">کرتە لەسەر ناوی قوتابی بکە بۆ دیاریکردنی وەک <b>غایب</b> (سور) یان <b>ئامادە</b> (سەوز):</p>
+            <div id="students-grid" class="student-grid"></div>
+            <button id="btn-save-attendance" style="margin-top:20px;">ناردنی ڕاپۆرتی غایبات بۆ بەڕێوەبەر</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { app } from "./js/firebase-config.js";
+        import { requireStaffAuth, logout } from "./js/auth-guard.js";
+        import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const db = getDatabase(app);
+
+        // تەنها مامۆستا و بەڕێوەبەر؛ بێ لۆگین دەگەڕێتەوە بۆ index.html
+        const teacher = await requireStaffAuth({ allowRoles: ['teacher', 'admin'] });
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('dashboard-section').style.display = 'block';
+        document.getElementById('teacher-welcome').innerText = `مامۆستا: ${teacher.name}`;
+        document.getElementById('btn-logout').addEventListener('click', logout);
+
+        const classSelect = document.getElementById('class-select');
+        const studentsContainer = document.getElementById('students-container');
+        const studentsGrid = document.getElementById('students-grid');
+
+        let allStudents = [];          // یەک جار دەخوێنرێتەوە (وێنەکان قورسن)
+        let classStudents = [];
+        let absentCards = new Set();
+
+        async function loadStudents() {
+            try {
+                const snap = await get(ref(db, 'students'));
+                if (!snap.exists()) return;
+                const data = snap.val();
+                // بێ imageUrl: تەنها ناو و پۆل پێویستە
+                allStudents = Object.entries(data).map(([key, s]) => ({
+                    cardId: s.cardId || key,
+                    name: s.name || 'بێ ناو',
+                    class: s.class || ''
+                }));
+
+                const classes = [...new Set(allStudents.map(s => s.class).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'ckb'));
+                classSelect.innerHTML = '<option value="">-- دیاریکردنی پۆل --</option>';
+                classes.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c; opt.textContent = c;
+                    classSelect.appendChild(opt);
+                });
+            } catch (err) {
+                console.error('هەڵە لە هێنانی قوتابیان:', err);
+                alert('هەڵە لە هێنانی قوتابیان: ' + err.message);
+            }
+        }
+
+        classSelect.addEventListener('change', (e) => {
+            const selectedClass = e.target.value;
+            if (!selectedClass) {
+                studentsContainer.style.display = 'none';
+                return;
+            }
+            absentCards.clear();
+            classStudents = allStudents
+                .filter(s => s.class === selectedClass)
+                .sort((a, b) => a.name.localeCompare(b.name, 'ckb'));
+            studentsContainer.style.display = 'block';
+            renderStudents();
+        });
+
+        function renderStudents() {
+            studentsGrid.innerHTML = '';
+            if (classStudents.length === 0) {
+                studentsGrid.textContent = 'هیچ قوتابییەک لەم پۆلە نادۆزرایەوە.';
+                return;
+            }
+            classStudents.forEach(st => {
+                const card = document.createElement('div');
+                card.className = 'student-card' + (absentCards.has(st.cardId) ? ' absent' : '');
+                card.innerText = st.name;
+                card.addEventListener('click', () => {
+                    if (absentCards.has(st.cardId)) {
+                        absentCards.delete(st.cardId);
+                        card.classList.remove('absent');
+                    } else {
+                        absentCards.add(st.cardId);
+                        card.classList.add('absent');
+                    }
+                });
+                studentsGrid.appendChild(card);
+            });
+        }
+
+        document.getElementById('btn-save-attendance').addEventListener('click', async (ev) => {
+            const selectedClass = classSelect.value;
+            if (!selectedClass) {
+                alert('تکایە سەرەتا پۆلێک هەڵبژێرە.');
+                return;
+            }
+
+            const btn = ev.currentTarget;
+            btn.disabled = true;
+            const today = new Date().toISOString().split('T')[0];
+            const absentList = classStudents
+                .filter(st => absentCards.has(st.cardId))
+                .map(st => ({ cardId: st.cardId, name: st.name }));
+
+            try {
+                await set(ref(db, `classroom_attendance/${today}/${selectedClass}`), {
+                    teacherName: teacher.name,
+                    teacherUsername: teacher.username || teacher.email || teacher.name,
+                    timestamp: new Date().toLocaleTimeString('en-US'),
+                    absentStudents: absentList
+                });
+                alert('ڕاپۆرتی غایباتی ناوپۆل بە سەرکەوتوویی تۆمارکرا!');
+            } catch (err) {
+                alert('هەڵە لە پاشکەوتکردن: ' + err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        loadStudents();
+    </script>
+</body>
+</html>

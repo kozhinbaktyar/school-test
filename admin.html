@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>پانێڵی بەڕێوبەر - سیستەمی غایبات</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+        .top-bar {
+            background: #16324f; padding: 10px 24px; box-sizing: border-box;
+            display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+            color: #cfe4f0;
+        }
+        .top-bar a { color: #8fc7e3; text-decoration: none; margin-inline-start: 14px; }
+        .top-bar a:hover { text-decoration: underline; }
+        .top-bar .role-tag {
+            background: #2ecc71; color: #0f2740; font-size: 11px; font-weight: bold;
+            padding: 2px 8px; border-radius: 10px; margin-left: 6px;
+        }
+        .top-bar .role-tag.admin { background: #f1c40f; }
+        .top-bar button {
+            background: none; border: 1px solid #445; color: #ccc; padding: 4px 12px;
+            border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 12px;
+        }
+        .top-bar button:hover { background: #c0392b; border-color: #c0392b; color: white; }
+        .page-wrap { padding: 20px; }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h2, h3, h4 { color: #2c3e50; }
+        .stats-container {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .stat-card {
+            flex: 1;
+            min-width: 140px;
+            padding: 20px;
+            border-radius: 8px;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .present-card { background-color: #2ecc71; }
+        .absent-card { background-color: #e74c3c; }
+        .day-card { background-color: #34495e; font-size: 15px; }
+
+        .menu-buttons { display: flex; gap: 15px; margin: 20px 0; flex-wrap: wrap; }
+        .btn-menu {
+            background-color: #34495e; color: white; padding: 12px 24px; font-size: 16px;
+            border: none; border-radius: 6px; cursor: pointer; transition: background 0.3s;
+        }
+        .btn-menu:hover { background-color: #2c3e50; }
+
+        .lists-wrapper { display: flex; gap: 20px; flex-wrap: wrap; }
+        .list-box { flex: 1; min-width: 260px; background: #ecf0f1; padding: 15px; border-radius: 8px; min-height: 200px; }
+        ul { list-style: none; padding: 0; }
+        li {
+            background: white; padding: 10px; margin-bottom: 8px; border-radius: 5px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); flex-wrap: wrap; gap: 6px;
+        }
+
+        .status-blue { background-color: #3498db !important; color: white; }
+        .status-orange { background-color: #e67e22 !important; color: white; }
+        .status-red { background-color: #c0392b !important; color: white; }
+        .status-leave { background-color: #f1c40f !important; color: black; }
+
+        input[type="text"], input[type="file"], input[type="password"], select {
+            width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        table, th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background-color: #34495e; color: white; }
+        button { padding: 6px 12px; border: none; cursor: pointer; border-radius: 4px; margin: 2px; }
+        .btn-save { background: #27ae60; color: white; width: 100%; padding: 12px; font-size: 16px; }
+        .btn-cancel-edit { background: #95a5a6; color: white; width: 100%; padding: 10px; font-size: 14px; margin-top: 6px; display: none; }
+        .btn-edit { background: #2980b9; color: white; }
+        .btn-delete { background: #c0392b; color: white; }
+        .btn-pdf { background: #8e44ad; color: white; }
+        .btn-link { background: #16a085; color: white; }
+        .btn-toggle-parent { background: #16a085; color: white; font-size: 12px; }
+
+        .loading-text { text-align: center; color: #888; padding: 20px; }
+        .edit-banner {
+            display: none; background: #fff3cd; color: #7a5c00; padding: 8px 12px;
+            border-radius: 5px; margin-bottom: 10px; font-size: 14px;
+        }
+
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0;
+            width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); overflow-y: auto;
+        }
+        .modal-content {
+            background-color: #fff; margin: 5% auto; padding: 25px; border-radius: 10px;
+            width: 70%; max-width: 800px; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            position: relative; animation: fadeIn 0.3s ease-out;
+        }
+        .close-btn { position: absolute; left: 20px; top: 15px; font-size: 28px; font-weight: bold; color: #aaa; cursor: pointer; }
+        .close-btn:hover { color: #000; }
+        @keyframes fadeIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .image-section { text-align: center; margin: 15px 0; }
+        .img-preview { width: 180px; height: 180px; object-fit: cover; border-radius: 10px; display: none; margin: 10px auto; border: 2px solid #34495e; box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
+        #webcam { width: 100%; max-width: 320px; border-radius: 10px; margin: 10px auto; display: block; border: 2px solid #34495e; }
+
+        .card-scan-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .card-scan-row input#card-id { flex: 1; min-width: 160px; margin: 8px 0; }
+        .card-scan-row button { white-space: nowrap; font-size: 13px; padding: 9px 12px; }
+        .btn-scan-connect { background: #16a085; color: white; }
+        .btn-scan-connect:hover { background: #128a71; }
+        .btn-scan-connect:disabled { background: #a9b6c0; cursor: not-allowed; }
+        .btn-scan-disconnect { background: #e74c3c; color: white; }
+        .btn-scan-disconnect:hover { background: #c0392b; }
+        .scan-status { font-size: 12px; color: #888; margin: -4px 0 10px; }
+        .scan-status.connected { color: #16a085; font-weight: bold; }
+        .scan-status.scanned { color: #2980b9; font-weight: bold; }
+        #card-id.just-scanned { border-color: #16a085; background: #eafaf3; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div>
+            <span class="role-tag" id="role-tag">...</span>
+            <span id="staff-name-label">چاوەڕوانبە...</span>
+        </div>
+        <div>
+            <a href="home.html">🏠 سەرەکی</a>
+            <a href="scanner.html">📡 سکانەر</a>
+            <button id="btn-logout">چوونەدەرەوە</button>
+        </div>
+    </div>
+
+    <div class="page-wrap">
+    <div class="container">
+        <h2>پانێڵی بەڕێوەبەرایەتی قوتابخانە</h2>
+
+        <div class="stats-container">
+            <div class="stat-card day-card">ڕۆژی چالاک: <span id="active-day-label">--</span></div>
+            <div class="stat-card present-card">قوتابیانی ئامادە: <span id="today-present-count">0</span></div>
+            <div class="stat-card absent-card">قوتابیانی غایب: <span id="today-absent-count">0</span></div>
+        </div>
+
+        <div class="menu-buttons">
+            <button class="btn-menu" id="btn-open-register">➕ تۆمارکردنی قوتابی نوێ</button>
+            <button class="btn-menu" id="btn-open-reports">📊 ڕاپۆرتی مانگانە و بەخێوکەران</button>
+            <button class="btn-menu" id="btn-open-teachers" style="background-color: #8e44ad;">👩‍🏫 بەڕێوەبردنی مامۆستایان</button>
+            <button class="btn-menu" id="btn-open-cards" style="background-color: #e84393;">🪪 دروستکردنی کارتی قوتابیان</button>
+            <button class="btn-menu" id="btn-open-staffcards" style="background-color: #16a085;">🔑 کارتی ستاف (کردنەوەی سکانەر)</button>
+        </div>
+
+        <hr>
+
+        <section class="section">
+            <h3>ڕاپۆرتی ڕۆژانە</h3>
+            <div id="daily-loading" class="loading-text">چاوەڕوانبە، داتا باردەکرێت...</div>
+            <div class="lists-wrapper" id="daily-lists" style="display:none;">
+                <div class="list-box">
+                    <h4>لیستی ئامادبووان (هاتوو)</h4>
+                    <ul id="present-list"></ul>
+                </div>
+                <div class="list-box">
+                    <h4>لیستی ئامادەنەبووان (نەهاتوو)</h4>
+                    <ul id="absent-list"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Modal: تۆمارکردن/دەستکاری ===== -->
+        <div id="register-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-btn" data-close="register-modal">&times;</span>
+                <h3>تۆمارکردن و دەستکاریکردنی قوتابی</h3>
+                <div class="edit-banner" id="edit-banner">✏️ لە دۆخی دەستکاریکردنیت بۆ قوتابییەکی هەبوو</div>
+                <form id="student-form">
+                    <div class="card-scan-row">
+                        <input type="text" id="card-id" placeholder="ژمارەی کارت (RFID)" required>
+                        <button type="button" id="btn-scan-connect" class="btn-scan-connect">📡 پەیوەستکردنی کارتخوێن</button>
+                        <button type="button" id="btn-scan-disconnect" class="btn-scan-disconnect" style="display:none;">بڕینی پەیوەندی</button>
+                    </div>
+                    <div class="scan-status" id="scan-status">کارتخوێن پەیوەست نییە — دەتوانیت ژمارەی کارت بە دەست بنووسیت یان کارتخوێن پەیوەست بکەیت</div>
+                    <input type="text" id="student-name" placeholder="ناوی تەواو" required>
+                    <input type="text" id="student-class" placeholder="پۆل" required>
+
+                    <div class="image-section">
+                        <label style="display:block; font-weight:bold; margin-bottom:6px;">وێنەی قوتابی (ئەگەر بیهێڵیتەوە بەتاڵ لە کاتی دەستکاریکردن، وێنەی پێشوو دەمێنێتەوە):</label>
+                        <input type="file" id="student-file" accept="image/*">
+                        
+                        <video id="webcam" autoplay playsinline style="display:none;"></video>
+                        <div style="margin-top: 8px;">
+                            <button type="button" id="btn-capture" class="btn-menu" style="font-size:14px; padding:8px 16px;">کردنەوەی کامێرا</button>
+                            <button type="button" id="btn-take-pic" class="btn-menu" style="font-size:14px; padding:8px 16px; background-color: #27ae60; display:none;">گرتنی وێنە</button>
+                        </div>
+                        <canvas id="canvas" style="display:none;"></canvas>
+                        
+                        <br>
+                        <img id="img-preview" class="img-preview" alt="وێنەی قوتابی">
+                    </div>
+                    <button type="submit" class="btn-save">پاشکەوتکردن / نوێکردنەوە</button>
+                    <button type="button" class="btn-cancel-edit" id="btn-cancel-edit">پاشگەزبوونەوە لە دەستکاریکردن</button>
+                </form>
+
+                <h4>لیستی گشتی قوتابییان بۆ دەستکاریکردن یان سڕینەوە</h4>
+                <input type="text" id="student-search" placeholder="گەڕان بە ناو، پۆل یان ژمارەی کارت...">
+                <table>
+                    <thead>
+                        <tr><th>کارت</th><th>ناو</th><th>پۆل</th><th>لینکی بەخێوکەر</th><th>کردارەکان</th></tr>
+                    </thead>
+                    <tbody id="all-students-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ===== Modal: ڕاپۆرت ===== -->
+        <div id="reports-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-btn" data-close="reports-modal">&times;</span>
+
+                <h3>ڕاپۆرتی غایباتی مانگی ئێستا (تەنها ئەوانەی غایبیان هەیە)</h3>
+                <div id="monthly-loading" class="loading-text" style="display:none;">چاوەڕوانبە، ژمێردنی غایبات...</div>
+                <table>
+                    <thead><tr><th>ناو</th><th>پۆل</th><th>کۆی گشتی غایبات</th></tr></thead>
+                    <tbody id="monthly-report-table-body"></tbody>
+                </table>
+
+                <hr>
+
+                <h3>دۆخی جۆینبوونی بەخێوکەران</h3>
+                <p style="font-size:13px; color:#777;">تێبینی: ئەم دۆخە بەدەستی لەلایەن بەڕێوبەرەوە دەگۆڕدرێت (هێشتا سیستەمی جۆینبوونی ئۆتۆماتیکی نییە).</p>
+                <ul id="parents-status-list"></ul>
+            </div>
+        </div>
+
+        <!-- ===== Modal: دروستکردنی کارتی قوتابیان ===== -->
+        <div id="cards-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-btn" data-close="cards-modal">&times;</span>
+                <h3>🪪 دروستکردنی کارتی قوتابیان</h3>
+                <label style="display:block; font-weight:bold; margin-bottom:6px;">پۆل هەڵبژێرە:</label>
+                <select id="cards-class-select"></select>
+                <div id="cards-info" style="margin:8px 0; color:#555; font-size:14px;"></div>
+                <div id="card-preview-box" style="display:none; text-align:center;">
+                    <div style="font-size:13px; color:#777; margin-bottom:6px;">نمونەی کارت (یەکەم قوتابی):</div>
+                    <canvas id="card-preview-canvas" style="width:240px; max-width:100%; height:auto; border:1px solid #ddd; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.12);"></canvas>
+                </div>
+                <button type="button" id="btn-cards-folder" class="btn-save cards-action" style="margin-top:14px; background:#e84393;">📁 دروستکردن و خەزنکردن لە فۆڵدەر (بەناوی پۆلەوە)</button>
+                <button type="button" id="btn-cards-zip" class="btn-save cards-action" style="margin-top:8px; background:#34495e;">🗜️ دروستکردن و داگرتنی ZIP</button>
+                <div id="cards-progress" style="margin-top:10px; font-weight:bold; text-align:center;"></div>
+            </div>
+        </div>
+
+        <!-- ===== Modal: کارتی ستاف بۆ کردنەوەی سکانەر ===== -->
+        <div id="staffcards-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-btn" data-close="staffcards-modal">&times;</span>
+                <h3>🔑 کارتی ستاف (کردنەوەی سکانەر)</h3>
+                <p style="font-size:13px; color:#777; margin-top:-4px;">ئەو ستافانەی کارتیان لێرە تۆمار بێت، بە کارتەکە سکانەر دەکەنەوە و پێویستیان بە ئەکاونتی ئیمەیڵ نییە. بۆ سڕینەوەی دەسەڵاتی کەسێک تەنها کارتەکەی بسڕەوە.</p>
+
+                <form id="staffcard-form">
+                    <div class="card-scan-row">
+                        <input type="text" id="staffcard-id" placeholder="ژمارەی کارت (RFID)" required style="direction:ltr;">
+                        <button type="button" id="btn-staffcard-scan" class="btn-scan-connect">📡 پەیوەستکردنی کارتخوێن</button>
+                    </div>
+                    <div class="scan-status" id="staffcard-scan-status">کارتخوێن پەیوەست نییە — دەتوانیت ژمارەی کارت بە دەست بنووسیت یان کارتخوێن پەیوەست بکەیت</div>
+                    <input type="text" id="staffcard-name" placeholder="ناوی ستاف" required>
+                    <button type="submit" class="btn-save">زیادکردنی کارت</button>
+                </form>
+
+                <h4 style="margin-top:22px;">کارتە ڕێپێدراوەکان</h4>
+                <table>
+                    <thead><tr><th>ژمارەی کارت</th><th>ناو</th><th>کردار</th></tr></thead>
+                    <tbody id="staffcards-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ===== Modal: بەڕێوەبردنی مامۆستا و غایباتی پۆلەکان ===== -->
+        <div id="teachers-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-btn" data-close="teachers-modal">&times;</span>
+
+                <h3>دروستکردنی ئەکاونتی مامۆستا</h3>
+                <form id="teacher-create-form">
+                    <input type="text" id="new-teacher-name" placeholder="ناوی تەواوی مامۆستا" required>
+                    <input type="text" id="new-teacher-user" placeholder="ناوی بەکارهێنەر (پیتی ئینگلیزی و ژمارە، وەک ahmad1)" required style="direction:ltr;" autocomplete="off">
+                    <input type="password" id="new-teacher-pass" placeholder="پاسۆرد (٦ پیت یان زیاتر)" required minlength="6" autocomplete="new-password">
+                    <button type="submit" class="btn-save">تۆمارکردنی مامۆستا</button>
+                </form>
+
+                <hr style="margin: 20px 0;">
+
+                <h3>👩‍🏫 لیستی مامۆستایانی تۆمارکراو</h3>
+                <div id="teachers-list-container" style="margin-bottom: 20px;">چاوەڕوانبە...</div>
+
+                <hr style="margin: 20px 0;">
+
+                <h3>📋 غایباتی ناو پۆلەکان (کە لەلایەن مامۆستایانەوە نێردراون)</h3>
+                <div id="classroom-reports-list">چاوەڕوانبە...</div>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <script type="module">
+        import { app } from "./js/firebase-config.js";
+        import { requireStaffAuth, logout, usernameToEmail } from "./js/auth-guard.js";
+        import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signOut as fbSignOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { 
+            getDatabase, ref, set, get, child, onValue, remove, update 
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const db = getDatabase(app);
+
+        const staff = await requireStaffAuth({ requireAdmin: true });
+        const isAdmin = true;
+        document.getElementById('staff-name-label').innerText = staff.name;
+        const roleTagEl = document.getElementById('role-tag');
+        roleTagEl.innerText = isAdmin ? 'بەڕێوەبەر' : 'ستاف';
+        if (isAdmin) roleTagEl.classList.add('admin');
+        document.getElementById('btn-logout').addEventListener('click', logout);
+
+        function generateLinkCode(len = 14) {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const arr = new Uint32Array(len);
+            crypto.getRandomValues(arr);
+            return Array.from(arr, n => chars[n % chars.length]).join('');
+        }
+
+        let capturedImageBase64 = null;
+        let editingCardId = null;
+        let studentsCache = [];
+        let attendanceCache = {};
+        let currentDay = getTodayStr();
+        let studentsLoaded = false;
+        let attendanceLoaded = false;
+
+        function getTodayStr() { return new Date().toISOString().split('T')[0]; }
+
+        function openModal(id) { document.getElementById(id).style.display = "block"; }
+        function closeModal(id) {
+            document.getElementById(id).style.display = "none";
+            if (id === 'register-modal') {
+                stopWebcam();
+                disconnectCardReader();
+            } else if (id === 'staffcards-modal') {
+                disconnectCardReader();
+                document.getElementById('btn-staffcard-scan').style.display = 'inline-block';
+                document.getElementById('staffcard-scan-status').innerText = 'کارتخوێن پەیوەست نییە — دەتوانیت ژمارەی کارت بە دەست بنووسیت یان کارتخوێن پەیوەست بکەیت';
+            }
+        }
+        document.querySelectorAll('[data-close]').forEach(elm => {
+            elm.addEventListener('click', () => closeModal(elm.dataset.close));
+        });
+        window.addEventListener('click', (event) => {
+            if (event.target.classList.contains('modal')) {
+                closeModal(event.target.id);
+            }
+        });
+
+        document.getElementById('btn-open-register').addEventListener('click', () => {
+            resetForm();
+            openModal('register-modal');
+        });
+        document.getElementById('btn-open-reports').addEventListener('click', () => {
+            openModal('reports-modal');
+            loadMonthlyReport();
+        });
+        document.getElementById('btn-open-staffcards').addEventListener('click', () => {
+            openModal('staffcards-modal');
+            loadStaffCards();
+        });
+        document.getElementById('btn-open-teachers').addEventListener('click', () => {
+            openModal('teachers-modal');
+            loadTeachersList();
+            loadClassroomReports();
+        });
+
+        let webcamStream = null;
+        document.getElementById('btn-capture').addEventListener('click', startWebcam);
+        document.getElementById('btn-take-pic').addEventListener('click', takeSnapshot);
+
+        async function startWebcam() {
+            const video = document.getElementById('webcam');
+            document.getElementById('btn-take-pic').style.display = 'inline-block';
+            try {
+                webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = webcamStream;
+                video.style.display = 'block';
+            } catch (e) {
+                alert("نەتوانرا کامێرا بکرێتەوە: " + e);
+            }
+        }
+
+        function takeSnapshot() {
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            capturedImageBase64 = canvas.toDataURL('image/jpeg');
+            showPreview(capturedImageBase64);
+            stopWebcam();
+        }
+
+        function stopWebcam() {
+            if (webcamStream) {
+                webcamStream.getTracks().forEach(track => track.stop());
+                webcamStream = null;
+            }
+            document.getElementById('webcam').style.display = 'none';
+            document.getElementById('btn-take-pic').style.display = 'none';
+        }
+
+        function showPreview(src) {
+            const img = document.getElementById('img-preview');
+            img.src = src;
+            img.style.display = 'block';
+        }
+
+        let scanPort = null;
+        let scanReader = null;
+        let scanKeepReading = false;
+
+        const btnScanConnect = document.getElementById('btn-scan-connect');
+        const btnScanDisconnect = document.getElementById('btn-scan-disconnect');
+        const scanStatusEl = document.getElementById('scan-status');
+        const cardIdInput = document.getElementById('card-id');
+
+        if (!("serial" in navigator)) {
+            btnScanConnect.disabled = true;
+            scanStatusEl.innerText = "ئەم وێبگەڕە پشتگیری کارتخوێن ناکات (Chrome یان Edge بەکاربهێنە)";
+        }
+
+        btnScanConnect.addEventListener('click', async () => {
+            try {
+                scanPort = await navigator.serial.requestPort();
+                await scanPort.open({ baudRate: 9600 });
+
+                scanStatusEl.innerText = "کارتخوێن پەیوەستە 🟢 — کارتەکە دابنێ...";
+                scanStatusEl.classList.add('connected');
+                scanStatusEl.classList.remove('scanned');
+                btnScanConnect.style.display = 'none';
+                btnScanDisconnect.style.display = 'inline-block';
+
+                scanKeepReading = true;
+                readCardScanner();
+            } catch (e) {
+                scanStatusEl.innerText = "پەیوەستکردن سەرکەوتوو نەبوو: " + e;
+                console.error(e);
+            }
+        });
+
+        btnScanDisconnect.addEventListener('click', disconnectCardReader);
+
+        async function disconnectCardReader() {
+            scanKeepReading = false;
+            try {
+                if (scanReader) {
+                    await scanReader.cancel();
+                    scanReader.releaseLock();
+                    scanReader = null;
+                }
+                if (scanPort) {
+                    await scanPort.close();
+                    scanPort = null;
+                }
+            } catch (e) {
+                console.error("هەڵە لە کاتی بڕینی پەیوەندی کارتخوێن:", e);
+            }
+            scanStatusEl.innerText = "کارتخوێن پەیوەست نییە — دەتوانیت ژمارەی کارت بە دەست بنووسیت یان کارتخوێن پەیوەست بکەیت";
+            scanStatusEl.classList.remove('connected', 'scanned');
+            btnScanConnect.style.display = 'inline-block';
+            btnScanDisconnect.style.display = 'none';
+        }
+
+        async function readCardScanner() {
+            while (scanPort && scanPort.readable && scanKeepReading) {
+                const textDecoder = new TextDecoderStream();
+                const readableStreamClosed = scanPort.readable.pipeTo(textDecoder.writable);
+                scanReader = textDecoder.readable.getReader();
+                try {
+                    while (scanKeepReading) {
+                        const { value, done } = await scanReader.read();
+                        if (done) break;
+                        if (value) {
+                            const cleanCardId = value.trim();
+                            if (cleanCardId.length > 3) { handleCardScanned(cleanCardId); }
+                        }
+                    }
+                } catch (error) {
+                    console.error("هەڵەی خوێندنەوەی کارتخوێن:", error);
+                } finally {
+                    try { scanReader.releaseLock(); } catch (e) {}
+                }
+            }
+        }
+
+        function handleCardScanned(cardId) {
+            if (document.getElementById('staffcards-modal').style.display === 'block') {
+                handleStaffCardScanned(cardId);
+                return;
+            }
+            cardIdInput.value = cardId;
+            cardIdInput.classList.add('just-scanned');
+            setTimeout(() => cardIdInput.classList.remove('just-scanned'), 800);
+
+            scanStatusEl.innerText = "✅ کارت خوێندرایەوە: " + cardId;
+            scanStatusEl.classList.add('scanned');
+
+            if (!editingCardId) {
+                const existing = studentsCache.find(s => s.cardId === cardId);
+                if (existing) {
+                    scanStatusEl.innerText = "⚠️ ئەم کارتە پێشتر بۆ \"" + existing.name + "\" تۆمارکراوە";
+                }
+            }
+        }
+
+        document.getElementById('student-file').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                capturedImageBase64 = reader.result;
+                showPreview(capturedImageBase64);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function resetForm() {
+            editingCardId = null;
+            capturedImageBase64 = null;
+            document.getElementById('student-form').reset();
+            document.getElementById('card-id').disabled = false;
+            document.getElementById('img-preview').style.display = 'none';
+            document.getElementById('edit-banner').style.display = 'none';
+            document.getElementById('btn-cancel-edit').style.display = 'none';
+            stopWebcam();
+        }
+
+        function loadStudentForEdit(student) {
+            editingCardId = student.cardId;
+            capturedImageBase64 = null;
+            document.getElementById('card-id').value = student.cardId;
+            document.getElementById('card-id').disabled = true;
+            document.getElementById('student-name').value = student.name || '';
+            document.getElementById('student-class').value = student.class || '';
+            if (student.imageUrl) { showPreview(student.imageUrl); }
+            else { document.getElementById('img-preview').style.display = 'none'; }
+            document.getElementById('edit-banner').style.display = 'block';
+            document.getElementById('btn-cancel-edit').style.display = 'block';
+            openModal('register-modal');
+        }
+
+        document.getElementById('btn-cancel-edit').addEventListener('click', resetForm);
+
+        document.getElementById('student-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const cardId = document.getElementById('card-id').value.trim();
+            const name = document.getElementById('student-name').value.trim();
+            const sClass = document.getElementById('student-class').value.trim();
+
+            if (!cardId || !name || !sClass) return;
+
+            const submitBtn = document.querySelector('#student-form .btn-save');
+            const originalBtnText = submitBtn.textContent;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'چاوەڕوانبە...';
+
+            try {
+                if (!editingCardId) {
+                    const snapshot = await get(child(ref(db), `students/${cardId}`));
+                    if (snapshot.exists()) {
+                        const ok = confirm(`ژمارەی کارت "${cardId}" پێشتر بۆ قوتابییەکی تر تۆمارکراوە (${snapshot.val().name}). ئایا دەتەوێت نوێی بکەیتەوە؟`);
+                        if (!ok) { submitBtn.disabled = false; submitBtn.textContent = originalBtnText; return; }
+                    }
+                }
+
+                let payload = { cardId, name, class: sClass };
+
+                if (editingCardId) {
+                    const oldSnap = await get(child(ref(db), `students/${cardId}`));
+                    if (oldSnap.exists()) {
+                        payload = { ...oldSnap.val(), ...payload };
+                    }
+                } else {
+                    payload.linkCode = generateLinkCode();
+                    payload.parentJoined = false;
+                }
+
+                if (capturedImageBase64) {
+                    payload.imageUrl = capturedImageBase64;
+                }
+
+                await set(ref(db, 'students/' + cardId), payload);
+
+                alert("قوتابی پاشکەوتکرا!" + (!editingCardId ? `\n\nکۆدی بەستنەوەی بەخێوکەر: ${payload.linkCode}\n(ئەم کۆدە لە خشتەی خوارەوەش دەتوانیت ببینیت)` : ''));
+                resetForm();
+            } catch (err) {
+                console.error('هەڵەی تۆمارکردنی قوتابی:', err);
+                alert("هەڵە لە پاشکەوتکردن: " + err.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalBtnText;
+            }
+        });
+
+        document.getElementById('student-search').addEventListener('input', (e) => {
+            const q = e.target.value.trim().toLowerCase();
+            document.querySelectorAll('#all-students-table-body tr').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
+
+        onValue(ref(db, 'students'), (snapshot) => {
+            studentsCache = [];
+            if (snapshot.exists()) {
+                const data = snapshot.val();
+                Object.keys(data).forEach(k => studentsCache.push(data[k]));
+            }
+            studentsLoaded = true;
+            render();
+        }, (err) => console.error("هەڵەی خوێندنەوەی قوتابییان:", err));
+
+        function subscribeAttendanceForDay(day) {
+            attendanceLoaded = false;
+            onValue(ref(db, `attendance/${day}/records`), (snapshot) => {
+                attendanceCache = {};
+                if (snapshot.exists()) {
+                    attendanceCache = snapshot.val();
+                }
+                attendanceLoaded = true;
+                render();
+            }, (err) => console.error("هەڵەی خوێندنەوەی ئامادەبوون:", err));
+        }
+
+        subscribeAttendanceForDay(currentDay);
+        document.getElementById('active-day-label').innerText = currentDay;
+
+        setInterval(() => {
+            const nowStr = getTodayStr();
+            if (nowStr !== currentDay) {
+                currentDay = nowStr;
+                document.getElementById('active-day-label').innerText = currentDay;
+                subscribeAttendanceForDay(currentDay);
+            }
+        }, 60000);
+
+        function render() {
+            if (!studentsLoaded || !attendanceLoaded) return;
+            document.getElementById('daily-loading').style.display = 'none';
+            document.getElementById('daily-lists').style.display = 'flex';
+
+            const presentList = document.getElementById('present-list');
+            const absentList = document.getElementById('absent-list');
+            const allStudentsTable = document.getElementById('all-students-table-body');
+            const parentsList = document.getElementById('parents-status-list');
+
+            presentList.innerHTML = ''; absentList.innerHTML = '';
+            allStudentsTable.innerHTML = ''; parentsList.innerHTML = '';
+
+            let pCount = 0, aCount = 0;
+
+            studentsCache.forEach(student => {
+                const statusObj = attendanceCache[student.cardId] || { status: 'absent' };
+                const status = statusObj.status;
+
+                let itemClass = '';
+                if (status === 'forgot-card') itemClass = 'status-blue';
+                if (status === 'leave') itemClass = 'status-leave';
+
+                const li = document.createElement('li');
+                li.className = itemClass;
+
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = `${student.name} (${student.class})`;
+                li.appendChild(nameSpan);
+
+                const actions = document.createElement('div');
+                actions.innerHTML = `
+                    <button data-card="${cssEscape(student.cardId)}" data-status="present">هاتوو</button>
+                    <button data-card="${cssEscape(student.cardId)}" data-status="absent">نەهاتوو</button>
+                    <button data-card="${cssEscape(student.cardId)}" data-status="leave">مۆڵەت</button>
+                    <button data-card="${cssEscape(student.cardId)}" data-status="forgot-card">بیرچوون</button>`;
+                li.appendChild(actions);
+
+                if (status === 'present' || status === 'forgot-card') { presentList.appendChild(li); pCount++; }
+                else { absentList.appendChild(li); aCount++; }
+
+                const row = document.createElement('tr');
+                const tdCard = document.createElement('td'); tdCard.textContent = student.cardId;
+                const tdName = document.createElement('td'); tdName.textContent = student.name;
+                const tdClass = document.createElement('td'); tdClass.textContent = student.class;
+
+                const tdLink = document.createElement('td');
+                if (student.linkCode) {
+                    const linkBtn = document.createElement('button');
+                    linkBtn.className = 'btn-link';
+                    linkBtn.textContent = '📋 کۆپی کۆد';
+                    linkBtn.title = student.linkCode;
+                    linkBtn.addEventListener('click', () => {
+                        navigator.clipboard.writeText(student.linkCode);
+                        linkBtn.textContent = '✔ کۆپی کرا';
+                        setTimeout(() => linkBtn.textContent = '📋 کۆپی کۆد', 1500);
+                    });
+                    tdLink.appendChild(linkBtn);
+                } else {
+                    tdLink.textContent = '---';
+                }
+
+                const tdActions = document.createElement('td');
+                tdActions.innerHTML = `
+                    <button class="btn-edit" data-card="${cssEscape(student.cardId)}" data-action="edit">دەستکاری</button>
+                    <button class="btn-pdf" data-card="${cssEscape(student.cardId)}" data-action="pdf">PDF</button>
+                    ${isAdmin ? `<button class="btn-delete" data-card="${cssEscape(student.cardId)}" data-action="delete">سڕینەوە</button>` : ''}`;
+                row.appendChild(tdCard); row.appendChild(tdName); row.appendChild(tdClass);
+                row.appendChild(tdLink); row.appendChild(tdActions);
+                allStudentsTable.appendChild(row);
+
+                const pLi = document.createElement('li');
+                const pSpan = document.createElement('span');
+                pSpan.textContent = `${student.name} (بەخێوکەر): ${student.parentJoined ? '🟢 جۆین بووە' : '🔴 جۆین نەبووە'}`;
+                pLi.appendChild(pSpan);
+                const toggleBtn = document.createElement('button');
+                toggleBtn.className = 'btn-toggle-parent';
+                toggleBtn.textContent = 'گۆڕینی دۆخ';
+                toggleBtn.dataset.card = student.cardId;
+                toggleBtn.dataset.action = 'toggle-parent';
+                pLi.appendChild(toggleBtn);
+                parentsList.appendChild(pLi);
+            });
+
+            document.getElementById('today-present-count').innerText = pCount;
+            document.getElementById('today-absent-count').innerText = aCount;
+
+            document.getElementById('student-search').dispatchEvent(new Event('input'));
+        }
+
+        function cssEscape(str) { return String(str).replace(/"/g, '&quot;'); }
+
+        document.getElementById('present-list').addEventListener('click', handleStatusClick);
+        document.getElementById('absent-list').addEventListener('click', handleStatusClick);
+
+        function handleStatusClick(e) {
+            const btn = e.target.closest('button[data-status]');
+            if (!btn) return;
+            changeStatus(btn.dataset.card, btn.dataset.status);
+        }
+
+        async function changeStatus(cardId, newStatus) {
+            try {
+                await update(ref(db, `attendance/${currentDay}/records/${cardId}`), {
+                    status: newStatus,
+                    time: new Date().toISOString(),
+                    changedBy: staff.name
+                });
+            } catch (err) {
+                alert("هەڵە لە نوێکردنەوەی دۆخ: " + err.message);
+            }
+        }
+
+        document.getElementById('all-students-table-body').addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const cardId = btn.dataset.card;
+            const action = btn.dataset.action;
+            const student = studentsCache.find(s => s.cardId === cardId);
+            if (!student) return;
+
+            if (action === 'edit') loadStudentForEdit(student);
+            if (action === 'pdf') exportStudentPDF(student);
+            if (action === 'delete') deleteStudent(student);
+        });
+
+        document.getElementById('parents-status-list').addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action="toggle-parent"]');
+            if (!btn) return;
+            toggleParentJoined(btn.dataset.card);
+        });
+
+        async function toggleParentJoined(cardId) {
+            const student = studentsCache.find(s => s.cardId === cardId);
+            if (!student) return;
+            try {
+                await update(ref(db, `students/${cardId}`), { parentJoined: !student.parentJoined });
+            } catch (err) {
+                alert("هەڵە: " + err.message);
+            }
+        }
+
+
+        // ================== کارتی قوتابیان: دروستکردنی ئۆتۆماتیک ==================
+// ================== کارتی قوتابی: وێنەکێشان ==================
+const CARD_W = 408, CARD_H = 612, CARD_SCALE = 3;
+const CARD_FONT = "Tahoma, 'Segoe UI', 'Noto Naskh Arabic', Arial, sans-serif";
+const CARD_ASSET_PATHS = {
+    bg: 'assets/card/card-bg.png',
+    school: 'assets/card/school-logo.png',
+    ardu: 'assets/card/ardu-logo.png',
+    qr: 'assets/card/qr-code.png'
+};
+let cardAssetsPromise = null;
+
+function loadCardImage(src) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('وێنە نەدۆزرایەوە: ' + src));
+        img.src = src;
+    });
+}
+function loadCardAssets() {
+    if (!cardAssetsPromise) {
+        cardAssetsPromise = Promise.all(Object.values(CARD_ASSET_PATHS).map(loadCardImage))
+            .then(([bg, school, ardu, qr]) => ({ bg, school, ardu, qr }))
+            .catch(err => { cardAssetsPromise = null; throw err; });
+    }
+    return cardAssetsPromise;
+}
+
+// وێنە لە ناو چوارچێوەیەکدا بە ڕێژەی خۆی دادەنێت
+function drawContained(ctx, img, x, y, maxW, maxH) {
+    const r = Math.min(maxW / img.width, maxH / img.height);
+    const w = img.width * r, h = img.height * r;
+    ctx.drawImage(img, x + (maxW - w) / 2, y + (maxH - h) / 2, w, h);
+}
+
+// دەقێک دەنووسێت و ئەگەر درێژ بوو فۆنتەکەی بچووک دەکاتەوە
+function drawFitText(ctx, text, cx, y, maxWidth, startSize, weight, color) {
+    let size = startSize;
+    do {
+        ctx.font = `${weight} ${size}px ${CARD_FONT}`;
+        if (ctx.measureText(text).width <= maxWidth) break;
+        size -= 1;
+    } while (size > 10);
+    ctx.fillStyle = color;
+    ctx.fillText(text, cx, y);
+}
+
+function drawStudentCard(student, assets) {
+    const canvas = document.createElement('canvas');
+    canvas.width = CARD_W * CARD_SCALE;
+    canvas.height = CARD_H * CARD_SCALE;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(CARD_SCALE, CARD_SCALE);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // باگراوند
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, CARD_W, CARD_H);
+    ctx.drawImage(assets.bg, 0, 0, CARD_W, CARD_H);
+
+    // لۆگۆی قوتابخانە (سەرەوە)
+    drawContained(ctx, assets.school, 119, 52, 170, 155);
+
+    // ناوی قوتابی
+    const cx = CARD_W / 2;
+    drawFitText(ctx, 'ناوی قوتابی', cx, 232, 200, 13, 'normal', '#d6639a');
+    drawFitText(ctx, student.name || '', cx, 262, 290, 28, 'bold', '#2d2d2d');
+
+    // هێڵی جیاکەرەوە
+    ctx.strokeStyle = '#f2a9c8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(95, 290); ctx.lineTo(313, 290); ctx.stroke();
+
+    // پۆل (ڕاست) و ژمارەی کارت (چەپ)
+    drawFitText(ctx, 'پۆل', 270, 313, 120, 13, 'normal', '#d6639a');
+    drawFitText(ctx, String(student.class || ''), 270, 340, 120, 24, 'bold', '#2d2d2d');
+    drawFitText(ctx, 'ژمارەی کارت', 138, 313, 120, 13, 'normal', '#d6639a');
+    drawFitText(ctx, String(student.cardId || ''), 138, 340, 120, 22, 'bold', '#2d2d2d');
+
+    // هێڵی ناوەڕاست
+    ctx.beginPath(); ctx.moveTo(204, 303); ctx.lineTo(204, 352); ctx.stroke();
+
+    // هێڵی جیاکەرەوەی خوارەوە
+    ctx.beginPath(); ctx.moveTo(95, 372); ctx.lineTo(313, 372); ctx.stroke();
+
+    // لۆگۆی ArduExcel + QR (خوارەوە)
+    drawContained(ctx, assets.ardu, 84, 386, 116, 128);
+    drawContained(ctx, assets.qr, 214, 396, 104, 104);
+
+    return canvas;
+}
+
+function canvasToPngBlob(canvas) {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('نەتوانرا وێنە دروست بکرێت')), 'image/png');
+    });
+}
+
+// ناوی ڕێگەپێدراو بۆ فایل/فۆڵدەر
+function safeFileName(str) {
+    return String(str).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim() || 'بێناو';
+}
+
+        function getCardClasses() {
+            const set = new Set();
+            studentsCache.forEach(s => { const c = String(s.class || '').trim(); if (c) set.add(c); });
+            return Array.from(set).sort((a, b) => a.localeCompare(b, 'ku', { numeric: true }));
+        }
+        function getStudentsOfClass(cls) {
+            return studentsCache.filter(s => String(s.class || '').trim() === cls);
+        }
+        function populateCardClasses() {
+            const sel = document.getElementById('cards-class-select');
+            const prev = sel.value;
+            sel.innerHTML = '';
+            const classes = getCardClasses();
+            if (!classes.length) {
+                sel.innerHTML = '<option value="">هیچ قوتابییەک تۆمار نەکراوە</option>';
+            } else {
+                const optAll = document.createElement('option');
+                optAll.value = '__all__'; optAll.textContent = 'هەموو پۆلەکان (هەر پۆلە و فۆڵدەرێکی جیا)';
+                sel.appendChild(optAll);
+                classes.forEach(c => {
+                    const o = document.createElement('option');
+                    o.value = c; o.textContent = `${c} (${getStudentsOfClass(c).length} قوتابی)`;
+                    sel.appendChild(o);
+                });
+                if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+            }
+            updateCardsInfo();
+        }
+        function selectedCardStudents() {
+            const v = document.getElementById('cards-class-select').value;
+            if (!v) return [];
+            if (v === '__all__') return studentsCache.filter(s => String(s.class || '').trim());
+            return getStudentsOfClass(v);
+        }
+        async function updateCardsInfo() {
+            const list = selectedCardStudents();
+            document.getElementById('cards-info').textContent = list.length ? `${list.length} کارت دروست دەکرێت` : '';
+            const prev = document.getElementById('card-preview-canvas');
+            const box = document.getElementById('card-preview-box');
+            if (!list.length) { box.style.display = 'none'; return; }
+            try {
+                const assets = await loadCardAssets();
+                const c = drawStudentCard(list[0], assets);
+                prev.width = c.width; prev.height = c.height;
+                prev.getContext('2d').drawImage(c, 0, 0);
+                box.style.display = 'block';
+            } catch (err) {
+                document.getElementById('cards-info').textContent = '⚠️ ' + err.message;
+            }
+        }
+        document.getElementById('cards-class-select').addEventListener('change', updateCardsInfo);
+        document.getElementById('btn-open-cards').addEventListener('click', () => {
+            populateCardClasses();
+            openModal('cards-modal');
+        });
+
+        function cardsGroupedByClass(list) {
+            const groups = {};
+            list.forEach(s => { const c = String(s.class).trim(); (groups[c] = groups[c] || []).push(s); });
+            return groups;
+        }
+        function cardFileName(s) { return `${safeFileName(s.name)}_${safeFileName(s.cardId)}.png`; }
+
+        async function generateCards(mode) {
+            const list = selectedCardStudents();
+            if (!list.length) { alert('پۆلێک هەڵبژێرە کە قوتابی تێدا بێت.'); return; }
+            const progress = document.getElementById('cards-progress');
+            const btns = document.querySelectorAll('#cards-modal .cards-action');
+            const groups = cardsGroupedByClass(list);
+            let rootDir = null;
+
+            if (mode === 'folder') {
+                try {
+                    rootDir = await window.showDirectoryPicker({ mode: 'readwrite' });
+                } catch (err) {
+                    if (err.name === 'AbortError') return;
+                    alert('نەتوانرا فۆڵدەر بکرێتەوە: ' + err.message);
+                    return;
+                }
+            }
+
+            btns.forEach(b => b.disabled = true);
+            try {
+                const assets = await loadCardAssets();
+                const zip = (mode === 'zip') ? new JSZip() : null;
+                let done = 0;
+                for (const cls of Object.keys(groups)) {
+                    const clsName = safeFileName(cls);
+                    const subDir = rootDir ? await rootDir.getDirectoryHandle(clsName, { create: true }) : null;
+                    const zipFolder = zip ? zip.folder(clsName) : null;
+                    for (const s of groups[cls]) {
+                        const blob = await canvasToPngBlob(drawStudentCard(s, assets));
+                        if (subDir) {
+                            const fh = await subDir.getFileHandle(cardFileName(s), { create: true });
+                            const w = await fh.createWritable();
+                            await w.write(blob); await w.close();
+                        } else {
+                            zipFolder.file(cardFileName(s), blob);
+                        }
+                        done++;
+                        progress.textContent = `⏳ ${done} / ${list.length} کارت دروستکرا...`;
+                        await new Promise(r => setTimeout(r));
+                    }
+                }
+                if (zip) {
+                    progress.textContent = 'ZIP ئامادە دەکرێت...';
+                    const zipBlob = await zip.generateAsync({ type: 'blob' });
+                    const clsKeys = Object.keys(groups);
+                    const zipName = (clsKeys.length === 1 ? safeFileName(clsKeys[0]) : 'کارتی_هەموو_پۆلەکان') + '.zip';
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(zipBlob); a.download = zipName;
+                    document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                }
+                progress.textContent = `✅ ${done} کارت دروستکرا` + (mode === 'folder' ? ' و لە فۆڵدەری هەر پۆلێک خەزنکران.' : ' و ZIP داگیرا.');
+            } catch (err) {
+                console.error(err);
+                progress.textContent = '❌ هەڵە: ' + err.message;
+            } finally {
+                btns.forEach(b => b.disabled = false);
+            }
+        }
+        document.getElementById('btn-cards-folder').addEventListener('click', () => {
+            if (!window.showDirectoryPicker) {
+                alert('ئەم وێبگەڕە ناتوانێت ڕاستەوخۆ لە فۆڵدەر خەزن بکات. دوگمەی ZIP بەکاربهێنە (یان Chrome/Edge لە کۆمپیوتەر).');
+                return;
+            }
+            generateCards('folder');
+        });
+        document.getElementById('btn-cards-zip').addEventListener('click', () => generateCards('zip'));
+
+        function exportStudentPDF(student) {
+            const element = document.createElement('div');
+            element.style.direction = 'rtl';
+            element.style.fontFamily = 'Tahoma, sans-serif';
+
+            const h1 = document.createElement('h1'); h1.textContent = `ڕاپۆرتی قوتابی: ${student.name}`;
+            const pClass = document.createElement('p'); pClass.textContent = `پۆل: ${student.class}`;
+            const pCard = document.createElement('p'); pCard.textContent = `ژمارەی کارت: ${student.cardId}`;
+
+            element.appendChild(h1);
+            element.appendChild(pClass);
+            element.appendChild(pCard);
+
+            html2pdf().from(element).save(`${student.name}_ڕاپۆرت.pdf`);
+        }
+
+        async function deleteStudent(student) {
+            if (!isAdmin) {
+                alert('تەنها بەڕێوەبەر دەتوانێت قوتابی بسڕێتەوە.');
+                return;
+            }
+            const ok = confirm(`دڵنیای لە سڕینەوەی "${student.name}"؟ ئەم کردارە ناگەڕێتەوە.`);
+            if (!ok) return;
+            try {
+                await remove(ref(db, `students/${student.cardId}`));
+                alert("قوتابیەکە سڕایەوە.");
+            } catch (err) {
+                alert("هەڵە لە سڕینەوە: " + err.message);
+            }
+        }
+
+        async function loadMonthlyReport() {
+            const tbody = document.getElementById('monthly-report-table-body');
+            const loadingEl = document.getElementById('monthly-loading');
+            tbody.innerHTML = '';
+            loadingEl.style.display = 'block';
+
+            try {
+                const yearMonth = currentDay.slice(0, 7);
+                const snapshot = await get(child(ref(db), 'attendance'));
+
+                const dayRecords = {};
+                if (snapshot.exists()) {
+                    const allDays = snapshot.val();
+                    Object.keys(allDays).forEach(dayId => {
+                        if (dayId.startsWith(yearMonth) && allDays[dayId].records) {
+                            dayRecords[dayId] = allDays[dayId].records;
+                        }
+                    });
+                }
+
+                const schoolDays = Object.keys(dayRecords);
+                const absenceCounts = {};
+                studentsCache.forEach(s => { absenceCounts[s.cardId] = 0; });
+
+                schoolDays.forEach(day => {
+                    const records = dayRecords[day];
+                    studentsCache.forEach(s => {
+                        const statusObj = records[s.cardId];
+                        const status = statusObj ? statusObj.status : undefined;
+                        const isAbsent = !status || status === 'absent';
+                        if (isAbsent) absenceCounts[s.cardId] = (absenceCounts[s.cardId] || 0) + 1;
+                    });
+                });
+
+                loadingEl.style.display = 'none';
+
+                studentsCache
+                    .filter(s => absenceCounts[s.cardId] > 0)
+                    .sort((a, b) => absenceCounts[b.cardId] - absenceCounts[a.cardId])
+                    .forEach(s => {
+                        const count = absenceCounts[s.cardId];
+                        let colorClass = '';
+                        if (count >= 6) colorClass = 'status-red';
+                        else if (count >= 4) colorClass = 'status-orange';
+
+                        const row = document.createElement('tr');
+                        row.className = colorClass;
+                        const tdName = document.createElement('td'); tdName.textContent = s.name;
+                        const tdClass = document.createElement('td'); tdClass.textContent = s.class;
+                        const tdCount = document.createElement('td'); tdCount.textContent = `${count} ڕۆژ`;
+                        row.appendChild(tdName); row.appendChild(tdClass); row.appendChild(tdCount);
+                        tbody.appendChild(row);
+                    });
+
+                if (schoolDays.length === 0) {
+                    const row = document.createElement('tr');
+                    const td = document.createElement('td');
+                    td.colSpan = 3;
+                    td.textContent = 'هیچ ڕۆژێکی دەوام بۆ ئەم مانگە تۆمار نەکراوە';
+                    row.appendChild(td);
+                    tbody.appendChild(row);
+                }
+            } catch (err) {
+                loadingEl.style.display = 'none';
+                console.error(err);
+                alert("هەڵە لە هێنانی ڕاپۆرتی مانگانە: " + err.message);
+            }
+        }
+
+        function escHtml(v) {
+            return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // =====================================================================
+        // ===== کارتی ستاف (کردنەوەی سکانەر) =====
+        // =====================================================================
+        const staffCardIdInput = document.getElementById('staffcard-id');
+        const staffCardStatus = document.getElementById('staffcard-scan-status');
+        const btnStaffScan = document.getElementById('btn-staffcard-scan');
+        let staffCardsCache = {};
+
+        if (!("serial" in navigator)) {
+            btnStaffScan.disabled = true;
+            staffCardStatus.innerText = "ئەم وێبگەڕە پشتگیری کارتخوێن ناکات (Chrome یان Edge بەکاربهێنە)";
+        }
+
+        btnStaffScan.addEventListener('click', async () => {
+            try {
+                if (!scanPort) {
+                    scanPort = await navigator.serial.requestPort();
+                    await scanPort.open({ baudRate: 9600 });
+                    scanKeepReading = true;
+                    readCardScanner();
+                }
+                staffCardStatus.innerText = "کارتخوێن پەیوەستە 🟢 — کارتی ستاف دابنێ...";
+                staffCardStatus.classList.add('connected');
+                btnStaffScan.style.display = 'none';
+            } catch (e) {
+                scanPort = null;
+                staffCardStatus.innerText = "پەیوەستکردن سەرکەوتوو نەبوو: " + e;
+                console.error(e);
+            }
+        });
+
+        function handleStaffCardScanned(cardId) {
+            staffCardIdInput.value = cardId;
+            staffCardIdInput.classList.add('just-scanned');
+            setTimeout(() => staffCardIdInput.classList.remove('just-scanned'), 800);
+            staffCardStatus.classList.add('scanned');
+            staffCardStatus.innerText = staffCardsCache[cardId]
+                ? `⚠️ ئەم کارتە پێشتر بۆ "${staffCardsCache[cardId].name}" تۆمارکراوە`
+                : "✅ کارت خوێندرایەوە: " + cardId;
+        }
+
+        async function loadStaffCards() {
+            const tbody = document.getElementById('staffcards-table-body');
+            tbody.innerHTML = '<tr><td colspan="3">چاوەڕوانبە...</td></tr>';
+            try {
+                const snap = await get(ref(db, 'staff_cards'));
+                staffCardsCache = snap.exists() ? snap.val() : {};
+                tbody.innerHTML = '';
+                const ids = Object.keys(staffCardsCache);
+                if (ids.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" style="color:#777;">هیچ کارتێکی ستاف تۆمار نەکراوە.</td></tr>';
+                    return;
+                }
+                ids.forEach(cardId => {
+                    const tr = document.createElement('tr');
+                    const tdId = document.createElement('td'); tdId.textContent = cardId; tdId.style.direction = 'ltr';
+                    const tdName = document.createElement('td'); tdName.textContent = (staffCardsCache[cardId] || {}).name || '';
+                    const tdAct = document.createElement('td');
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-delete'; btn.textContent = 'سڕینەوە'; btn.dataset.staffcard = cardId;
+                    btn.style.cssText = 'padding:4px 10px; font-size:12px;';
+                    tdAct.appendChild(btn);
+                    tr.append(tdId, tdName, tdAct);
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error(err);
+                tbody.innerHTML = '<tr><td colspan="3" style="color:red;">هەڵە لە هێنانی کارتەکان: ' + escHtml(err.message) + '</td></tr>';
+            }
+        }
+
+        document.getElementById('staffcard-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const cardId = staffCardIdInput.value.trim();
+            const name = document.getElementById('staffcard-name').value.trim();
+            if (!cardId || !name) return;
+            if (/[.#$\[\]\/\s]/.test(cardId)) {
+                alert('ژمارەی کارت نابێت بۆشایی یان ئەم نیشانانەی تێدابێت: . # $ [ ] /');
+                return;
+            }
+
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            try {
+                // ئاگادارکردنەوە ئەگەر ئەم کارتە بۆ قوتابی بەکاردێت
+                const stSnap = await get(ref(db, `students/${cardId}/name`));
+                if (stSnap.exists()) {
+                    const ok = confirm(`ئەم کارتە بۆ قوتابی "${stSnap.val()}" تۆمارکراوە. ئەگەر وەک کارتی ستاف تۆماری بکەیت، ئەو قوتابییە دەتوانێت سکانەر بکاتەوە. دڵنیایت؟`);
+                    if (!ok) return;
+                }
+                if (staffCardsCache[cardId]) {
+                    if (!confirm(`ئەم کارتە پێشتر بۆ "${staffCardsCache[cardId].name}" تۆمارکراوە. ناوەکەی بگۆڕم؟`)) return;
+                }
+                await set(ref(db, `staff_cards/${cardId}`), { name });
+                e.target.reset();
+                staffCardStatus.classList.remove('scanned');
+                loadStaffCards();
+            } catch (err) {
+                alert('هەڵە لە پاشکەوتکردنی کارت: ' + err.message);
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('staffcards-table-body').addEventListener('click', async (e) => {
+            const btn = e.target.closest('button[data-staffcard]');
+            if (!btn) return;
+            const cardId = btn.dataset.staffcard;
+            const nm = (staffCardsCache[cardId] || {}).name || cardId;
+            if (!confirm(`کارتی "${nm}" بسڕدرێتەوە؟ ئەو کەسە ئیتر ناتوانێت سکانەر بکاتەوە.`)) return;
+            try {
+                await remove(ref(db, `staff_cards/${cardId}`));
+                loadStaffCards();
+            } catch (err) {
+                alert('هەڵە لە سڕینەوە: ' + err.message);
+            }
+        });
+
+        // =====================================================================
+        // ===== مامۆستایان: ئەکاونتی ڕاستەقینەی Firebase Auth (بێ پاسۆردی ئاشکرا) =====
+        // =====================================================================
+        document.getElementById('teacher-create-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const name = document.getElementById('new-teacher-name').value.trim();
+            const username = document.getElementById('new-teacher-user').value.trim().toLowerCase();
+            const password = document.getElementById('new-teacher-pass').value;
+
+            if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+                alert('ناوی بەکارهێنەر تەنها پیتی ئینگلیزی بچووک، ژمارە و . _ - دەتوانێت بێت (٣ بۆ ٣٠ پیت).');
+                return;
+            }
+            if (password.length < 6) {
+                alert('پاسۆرد دەبێت ٦ پیت یان زیاتر بێت.');
+                return;
+            }
+
+            const submitBtn = form.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            const email = usernameToEmail(username);
+
+            // ئەپی دووەم: بۆ ئەوەی بەڕێوەبەر لۆگ ئاوت نەبێت لە کاتی دروستکردنی ئەکاونتی نوێ
+            const secondary = initializeApp(app.options, 'teacher-create-' + Date.now());
+            try {
+                const sAuth = getAuth(secondary);
+                const cred = await createUserWithEmailAndPassword(sAuth, email, password);
+                try {
+                    await set(ref(db, `staff/${cred.user.uid}`), { name, username, email, role: 'teacher' });
+                } catch (dbErr) {
+                    alert('ئەکاونت دروستکرا بەڵام لە staff تۆمار نەکرا: ' + dbErr.message + '\nUID: ' + cred.user.uid);
+                    dbErr.handled = true;
+                    throw dbErr;
+                }
+                await fbSignOut(sAuth);
+                alert(`ئەکاونتی مامۆستا (${name}) دروستکرا!\nناوی بەکارهێنەر: ${username}`);
+                form.reset();
+                loadTeachersList();
+            } catch (err) {
+                console.error(err);
+                if (err.code === 'auth/email-already-in-use') alert('ئەم ناوی بەکارهێنەرە پێشتر بەکارهاتووە.');
+                else if (err.code === 'auth/weak-password') alert('پاسۆردەکە زۆر لاوازە.');
+                else if (err.code === 'auth/invalid-email') alert('ناوی بەکارهێنەر دروست نییە.');
+                else if (!err.handled) alert('هەڵە لە دروستکردنی مامۆستا: ' + err.message);
+            } finally {
+                try { await deleteApp(secondary); } catch (e2) {}
+                submitBtn.disabled = false;
+            }
+        });
+
+        async function loadTeachersList() {
+            const container = document.getElementById('teachers-list-container');
+            container.innerHTML = 'چاوەڕوانبە...';
+
+            try {
+                const snap = await get(ref(db, 'staff'));
+                container.innerHTML = '';
+                const staffData = snap.exists() ? snap.val() : {};
+                let found = false;
+
+                Object.keys(staffData).forEach(key => {
+                    const member = staffData[key];
+                    if (!member || member.role !== 'teacher') return;
+                    found = true;
+
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; margin-bottom:5px; background:#f8f9fa; border:1px solid #ddd; border-radius:5px;';
+
+                    const info = document.createElement('span');
+                    info.innerHTML = `<b>ناو:</b> ${escHtml(member.name)} | <b>ناوی بەکارهێنەر:</b> ${escHtml(member.username || key)}`;
+                    if (member.password) {
+                        const warn = document.createElement('div');
+                        warn.style.cssText = 'color:#c0392b; font-size:12px; margin-top:3px;';
+                        warn.textContent = '⚠️ ئەکاونتی کۆنە (پاسۆردەکەی بە ئاشکرا پاشکەوتکراوە و ئیتر کار ناکات). بیسڕەوە و دووبارە دروستی بکەرەوە.';
+                        info.appendChild(warn);
+                    }
+
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-delete';
+                    btn.dataset.teacher = key;
+                    btn.textContent = 'سڕینەوە';
+                    btn.style.cssText = 'padding:4px 8px; font-size:12px;';
+
+                    row.append(info, btn);
+                    container.appendChild(row);
+                });
+
+                if (!found) container.innerHTML = '<p style="color:#777;">هیچ مامۆستایەک تا ئێستا دروست نەکراوە.</p>';
+            } catch (err) {
+                container.innerHTML = '<p style="color:red;">هەڵە لە هێنانی لیستی مامۆستایان.</p>';
+                console.error(err);
+            }
+        }
+
+        document.getElementById('teachers-list-container').addEventListener('click', async (e) => {
+            const btn = e.target.closest('button[data-teacher]');
+            if (!btn) return;
+            const key = btn.dataset.teacher;
+
+            if (!confirm('دڵنیای لە سڕینەوەی ئەم مامۆستایە؟\n(دەسەڵاتی دەسڕێتەوە. ئەگەر دەتەوێت هەمان ناوی بەکارهێنەر دووبارە بەکاربێت، دەبێت لە Firebase ← Authentication ئەکاونتەکەشی بسڕیتەوە.)')) return;
+
+            try {
+                await remove(ref(db, `staff/${key}`));
+                loadTeachersList();
+            } catch (err) {
+                alert('هەڵە لە سڕینەوە: ' + err.message);
+            }
+        });
+
+        async function loadClassroomReports() {
+            const container = document.getElementById('classroom-reports-list');
+            container.innerHTML = 'چاوەڕوانبە...';
+            
+            const today = getTodayStr();
+            const snap = await get(child(ref(db), `classroom_attendance/${today}`));
+
+            if (!snap.exists()) {
+                container.innerHTML = '<p>ئەمڕۆ هیچ غایباتێکی ناو پۆل لەلایەن مامۆستایانەوە تۆمار نەکراوە.</p>';
+                return;
+            }
+
+            const data = snap.val();
+            let html = '';
+
+            Object.keys(data).forEach(className => {
+                const report = data[className];
+                html += `
+                    <div style="background:#f8f9fa; border:1px solid #ddd; padding:12px; border-radius:6px; margin-bottom:10px;">
+                        <h4 style="margin:0 0 5px 0; color:#2c3e50;">پۆل: ${escHtml(className)}</h4>
+                        <p style="margin:2px 0; font-size:13px; color:#555;">مامۆستای بەرپرس: <b>${escHtml(report.teacherName)}</b> (${escHtml(report.timestamp)})</p>
+                        <div style="margin-top:8px;">
+                            <b>قوتابییە غایبەکان:</b>
+                            ${report.absentStudents && report.absentStudents.length > 0 
+                                ? `<ul style="margin:5px 0; padding-right:20px; color:#c0392b;">` + 
+                                   report.absentStudents.map(s => `<li>${escHtml(s.name)}</li>`).join('') + 
+                                  `</ul>`
+                                : '<span style="color:#27ae60;"> هەموو قوتابیان ئامادەبوون.</span>'
+                            }
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
